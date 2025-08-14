@@ -1,0 +1,575 @@
+// ============================================================================
+// cheapest-way — Minimal Next.js + Serverless starter (United States only)
+// ----------------------------------------------------------------------------
+// This repository provides a working MVP for computing the cheapest way
+// between two U.S. places with Driving (fuel + placeholder tolls) and Walking.
+// Flights and Bus endpoints are scaffolded for later integration.
+//
+// Tech: Next.js (Pages router), TypeScript, serverless API routes (Vercel/Netlify)
+// Data: OpenRouteService (geocoding + routing), U.S. EIA Open Data (gas prices)
+// ----------------------------------------------------------------------------
+// Folder Layout
+//  - package.json
+//  - next.config.js
+//  - tsconfig.json
+//  - .gitignore
+//  - .env.example
+//  - README.md
+//  - /pages
+//      - /api
+//          - drive.ts      (Driving cost & time)
+//          - walk.ts       (Walking time)
+//          - bus.ts        (Scaffold)
+//          - flight.ts     (Scaffold)
+//          - health.ts     (Warmup/healthcheck)
+//      - index.tsx         (UI)
+//  - /lib
+//      - calc.ts           (helpers)
+// ============================================================================
+
+// FILE: README.md
+# cheapest-way (MVP, United States only)
+
+This is a minimal Next.js starter to compare travel options by **cost** and **time** within the **United States**.
+
+## Features
+- **Driving**: Distance via OpenRouteService, fuel cost via U.S. EIA weekly gasoline price. Tolls are currently set to `0` and clearly labeled.
+- **Walking**: Distance and time via OpenRouteService.
+- **Flights / Bus**: API routes scaffolded for future integration.
+
+## Quick Start
+1. **Create a GitHub repo** and push this project (see instructions below).
+2. Create `.env.local` and set:
+   ```env
+   ORS_KEY=your_openrouteservice_api_key
+   EIA_KEY=your_eia_api_key
+   ```
+3. Run locally:
+   ```bash
+   npm install
+   npm run dev
+   ```
+4. Open http://localhost:3000 and try a search like `123 Peachtree St NE, Atlanta, GA` → `1 S Water St, Mobile, AL`.
+
+## Deployment (Vercel recommended)
+- In the project settings → **Environment Variables**, add `ORS_KEY` and `EIA_KEY`.
+- Deploy; serverless API routes will read keys from `process.env`.
+
+## Notes
+- The geocoder is **restricted to the United States** using `boundary.country=USA` and a country check.
+- Replace the tolls placeholder with Google Routes Toll Fees or TollGuru when ready.
+
+---
+
+# Instructions: Loading this Project into GitHub and Adding API Keys
+
+## 1. Create a New GitHub Repository
+1. Go to GitHub.com and sign in.
+2. Click the **+** in the top-right corner and choose **New repository**.
+3. Name your repository (e.g., `cheapest-way`), keep it **Public** or **Private** as you prefer.
+4. **Do not** initialize with a README, .gitignore, or license.
+5. Click **Create repository**.
+
+## 2. Load the Project into GitHub
+1. On your computer, save these files into a folder named `cheapest-way`.
+2. Open your terminal/command prompt.
+3. Navigate into your project folder:
+   ```bash
+   cd path/to/cheapest-way
+   ```
+4. Initialize a new git repository:
+   ```bash
+   git init
+   ```
+5. Add all files:
+   ```bash
+   git add .
+   ```
+6. Commit the files:
+   ```bash
+   git commit -m "Initial commit"
+   ```
+7. Link your local repo to GitHub (replace `USERNAME`):
+   ```bash
+   git remote add origin https://github.com/USERNAME/cheapest-way.git
+   ```
+8. Push the files:
+   ```bash
+   git branch -M main
+   git push -u origin main
+   ```
+
+## 3. Add Your API Keys Locally (do not commit)
+Create `.env.local` with:
+```env
+ORS_KEY=your_openrouteservice_api_key
+EIA_KEY=your_eia_api_key
+```
+
+## 4. Run Locally
+```bash
+npm install
+npm run dev
+```
+Visit `http://localhost:3000`.
+
+## 5. Deploy with API Keys (Vercel)
+1. Log in to Vercel and **Import Project** from GitHub.
+2. Add environment variables:
+   - `ORS_KEY` = your OpenRouteService key
+   - `EIA_KEY` = your EIA key
+3. Click **Deploy**.
+
+---
+
+// FILE: .gitignore
+# dependencies
+/node_modules
+
+# production
+/.next
+/out
+
+# misc
+.DS_Store
+
+# local env files
+.env.local
+.env.*.local
+
+// FILE: .env.example
+# Copy to .env.local and set your keys (never commit real keys)
+ORS_KEY=your_openrouteservice_api_key
+EIA_KEY=your_eia_api_key
+
+# Optional future providers (placeholders)
+AMADEUS_API_KEY=
+AMADEUS_API_SECRET=
+
+// FILE: package.json
+{
+  "name": "cheapest-way",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "14.2.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "20.12.12",
+    "@types/react": "18.2.79",
+    "@types/react-dom": "18.2.25",
+    "typescript": "5.5.4",
+    "eslint": "8.57.0",
+    "eslint-config-next": "14.2.5"
+  }
+}
+
+// FILE: next.config.js
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+};
+module.exports = nextConfig;
+
+// FILE: tsconfig.json
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["dom", "dom.iterable", "es2020"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "forceConsistentCasingInFileNames": true,
+    "incremental": true
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules"]
+}
+
+// FILE: lib/calc.ts
+export function round2(n: number): number { return Math.round(n * 100) / 100; }
+
+export function milesFromMeters(m: number): number { return m / 1609.344; }
+
+export function etaFromSeconds(s: number): string {
+  const h = Math.floor(s / 3600);
+  const m = Math.round((s % 3600) / 60);
+  if (h <= 0) return `${m}m`;
+  return `${h}h ${m}m`;
+}
+
+export function computeFuelUSD(distanceMiles: number, mpg: number, gasUSD: number): number {
+  if (!mpg || mpg <= 0) return 0;
+  return (distanceMiles / mpg) * gasUSD;
+}
+
+// FILE: pages/api/health.ts
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+export default async function handler(_req: NextApiRequest, res: NextApiResponse) {
+  res.status(200).json({ ok: true, ts: new Date().toISOString() });
+}
+
+// FILE: pages/api/drive.ts
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { round2, milesFromMeters, etaFromSeconds, computeFuelUSD } from '../../lib/calc';
+
+/**
+ * Query parameters:
+ *  - origin: string (U.S. address/city/ZIP)
+ *  - destination: string (U.S. address/city/ZIP)
+ *  - mpg: number (optional, default 28)
+ */
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  try {
+    const { origin, destination } = req.query as Record<string, string>;
+    const mpg = Number((req.query as any).mpg ?? 28);
+
+    if (!origin || !destination) {
+      return res.status(400).json({ error: 'Missing origin or destination' });
+    }
+
+    const orsKey = process.env.ORS_KEY;
+    const eiaKey = process.env.EIA_KEY;
+    if (!orsKey || !eiaKey) {
+      return res.status(500).json({ error: 'Server missing ORS_KEY or EIA_KEY' });
+    }
+
+    // 1) Geocode both locations using OpenRouteService (US-only)
+    const [from, to] = await Promise.all([
+      geocodeUSText(origin, orsKey),
+      geocodeUSText(destination, orsKey),
+    ]);
+    if (!from || !to) return res.status(404).json({ error: 'Unable to geocode origin or destination within the United States' });
+
+    // 2) Routing (driving-car)
+    const routeResp = await fetch('https://api.openrouteservice.org/v2/directions/driving-car', {
+      method: 'POST',
+      headers: { 'Authorization': orsKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ coordinates: [from, to], instructions: false })
+    });
+
+    if (!routeResp.ok) {
+      const t = await routeResp.text();
+      return res.status(502).json({ error: 'Routing failed', details: t });
+    }
+    const routeJson: any = await routeResp.json();
+    const summary = routeJson?.routes?.[0]?.summary;
+    const distanceMeters = summary?.distance ?? 0;
+    const durationSeconds = summary?.duration ?? 0;
+
+    const distanceMiles = milesFromMeters(distanceMeters);
+
+    // 3) EIA gas price (US Regular Retail, weekly)
+    const eiaURL = `https://api.eia.gov/series/?api_key=${eiaKey}&series_id=PET.EMM_EPMRR_PTE_NUS_DPG.W`;
+    const eiaResp = await fetch(eiaURL);
+    if (!eiaResp.ok) {
+      const t = await eiaResp.text();
+      return res.status(502).json({ error: 'EIA fetch failed', details: t });
+    }
+    const eiaJson: any = await eiaResp.json();
+    const gasUSD = Number(eiaJson?.series?.[0]?.data?.[0]?.[1] ?? 3.5);
+
+    // 4) Tolls placeholder (set to zero until integrated with a toll API)
+    const tollsUSD = 0;
+
+    const fuelUSD = computeFuelUSD(distanceMiles, mpg, gasUSD);
+    const totalUSD = fuelUSD + tollsUSD;
+
+    return res.status(200).json({
+      mode: 'drive',
+      distanceMiles: round2(distanceMiles),
+      duration: etaFromSeconds(durationSeconds),
+      gasUSD: round2(gasUSD),
+      assumptions: { mpg },
+      breakdown: { fuelUSD: round2(fuelUSD), tollsUSD: round2(tollsUSD) },
+      totalUSD: round2(totalUSD),
+      dataSource: { routing: 'OpenRouteService', fuel: 'EIA (US weekly avg)', tolls: 'placeholder:0' }
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'Unexpected error', details: String(err?.message ?? err) });
+  }
+}
+
+async function geocodeUSText(text: string, orsKey: string): Promise<[number, number] | null> {
+  const url = new URL('https://api.openrouteservice.org/geocode/search');
+  url.searchParams.set('api_key', orsKey);
+  url.searchParams.set('text', text);
+  // Restrict to United States using Pelias boundary.country (ISO-3)
+  url.searchParams.set('boundary.country', 'USA');
+  const resp = await fetch(url.toString());
+  if (!resp.ok) return null;
+  const json: any = await resp.json();
+  const feat = json?.features?.[0];
+  const props = feat?.properties;
+  const coords = feat?.geometry?.coordinates;
+  const isUS = props?.country_a === 'USA' || /United States/i.test(props?.country ?? '');
+  return isUS && Array.isArray(coords) && coords.length >= 2 ? [coords[0], coords[1]] : null;
+}
+
+// FILE: pages/api/walk.ts
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { milesFromMeters, etaFromSeconds, round2 } from '../../lib/calc';
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  try {
+    const { origin, destination } = req.query as Record<string, string>;
+    if (!origin || !destination) return res.status(400).json({ error: 'Missing origin or destination' });
+    const orsKey = process.env.ORS_KEY;
+    if (!orsKey) return res.status(500).json({ error: 'Server missing ORS_KEY' });
+
+    const [from, to] = await Promise.all([
+      geocodeUSText(origin, orsKey),
+      geocodeUSText(destination, orsKey),
+    ]);
+    if (!from || !to) return res.status(404).json({ error: 'Unable to geocode origin or destination within the United States' });
+
+    const routeResp = await fetch('https://api.openrouteservice.org/v2/directions/foot-walking', {
+      method: 'POST',
+      headers: { 'Authorization': orsKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ coordinates: [from, to], instructions: false })
+    });
+    if (!routeResp.ok) {
+      const t = await routeResp.text();
+      return res.status(502).json({ error: 'Routing failed', details: t });
+    }
+    const data: any = await routeResp.json();
+    const summary = data?.routes?.[0]?.summary;
+
+    const distanceMiles = milesFromMeters(summary?.distance ?? 0);
+    const duration = etaFromSeconds(summary?.duration ?? 0);
+
+    res.status(200).json({ mode: 'walk', distanceMiles: round2(distanceMiles), duration, totalUSD: 0 });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Unexpected error', details: String(err?.message ?? err) });
+  }
+}
+
+async function geocodeUSText(text: string, orsKey: string): Promise<[number, number] | null> {
+  const url = new URL('https://api.openrouteservice.org/geocode/search');
+  url.searchParams.set('api_key', orsKey);
+  url.searchParams.set('text', text);
+  url.searchParams.set('boundary.country', 'USA');
+  const resp = await fetch(url.toString());
+  if (!resp.ok) return null;
+  const json: any = await resp.json();
+  const feat = json?.features?.[0];
+  const props = feat?.properties;
+  const coords = feat?.geometry?.coordinates;
+  const isUS = props?.country_a === 'USA' || /United States/i.test(props?.country ?? '');
+  return isUS && Array.isArray(coords) && coords.length >= 2 ? [coords[0], coords[1]] : null;
+}
+
+// FILE: pages/api/flight.ts
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  // Scaffold only. Integrate Amadeus or a partner API when ready.
+  // Expect: originAirport, destinationAirport, date.
+  res.status(501).json({
+    mode: 'flight',
+    available: false,
+    message: 'Flight pricing is not yet implemented in this MVP.'
+  });
+}
+
+// FILE: pages/api/bus.ts
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+export default async function handler(_req: NextApiRequest, res: NextApiResponse) {
+  // Scaffold only. Integrate a bus provider/affiliate API when ready.
+  res.status(501).json({
+    mode: 'bus',
+    available: false,
+    message: 'Bus pricing is not yet implemented in this MVP.'
+  });
+}
+
+// FILE: pages/index.tsx
+import { useState } from 'react';
+
+type DriveResult = {
+  mode: 'drive';
+  distanceMiles: number;
+  duration: string;
+  gasUSD: number;
+  assumptions: { mpg: number };
+  breakdown: { fuelUSD: number; tollsUSD: number };
+  totalUSD: number;
+  dataSource: { routing: string; fuel: string; tolls: string };
+};
+
+type WalkResult = { mode: 'walk'; distanceMiles: number; duration: string; totalUSD: number };
+
+type ApiError = { error: string; details?: string };
+
+type ResultItem = DriveResult | WalkResult | { mode: 'flight' | 'bus'; message: string; available: boolean };
+
+export default function Home() {
+  const [origin, setOrigin] = useState('');
+  const [destination, setDestination] = useState('');
+  const [date, setDate] = useState<string>('');
+  const [mpg, setMpg] = useState<number>(28);
+  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState<ResultItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    setResults(null);
+
+    try {
+      const [driveRes, walkRes, flightRes, busRes] = await Promise.all([
+        fetch(`/api/drive?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&mpg=${mpg}`),
+        fetch(`/api/walk?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`),
+        fetch(`/api/flight?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&date=${encodeURIComponent(date)}`),
+        fetch(`/api/bus?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&date=${encodeURIComponent(date)}`)
+      ]);
+
+      const parsed: ResultItem[] = [];
+
+      if (driveRes.ok) parsed.push(await driveRes.json());
+      else parsed.push(await driveRes.json().catch(() => ({ error: 'Drive failed' } as ApiError)) as any);
+
+      if (walkRes.ok) parsed.push(await walkRes.json());
+      else parsed.push(await walkRes.json().catch(() => ({ error: 'Walk failed' } as ApiError)) as any);
+
+      if (flightRes.ok) parsed.push(await flightRes.json());
+      else parsed.push(await flightRes.json().catch(() => ({ error: 'Flight failed' } as ApiError)) as any);
+
+      if (busRes.ok) parsed.push(await busRes.json());
+      else parsed.push(await busRes.json().catch(() => ({ error: 'Bus failed' } as ApiError)) as any);
+
+      setResults(parsed);
+    } catch (err: any) {
+      setError(err?.message ?? 'Unexpected error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main style={{ maxWidth: 900, margin: '0 auto', padding: '2rem' }}>
+      <h1 style={{ marginBottom: '0.5rem' }}>Cheapest Way</h1>
+      <p style={{ marginTop: 0, color: '#555' }}>Compare total cost and time across travel modes. This MVP supports Driving and Walking today. Flights and Bus are coming soon. Searches are restricted to the United States.</p>
+
+      <form onSubmit={onSubmit} style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: '1fr 1fr' }}>
+        <label style={{ display: 'flex', flexDirection: 'column' }}>
+          <span>Origin</span>
+          <input required value={origin} onChange={e => setOrigin(e.target.value)} placeholder="Street, City, ST (United States only)" />
+        </label>
+        <label style={{ display: 'flex', flexDirection: 'column' }}>
+          <span>Destination</span>
+          <input required value={destination} onChange={e => setDestination(e.target.value)} placeholder="Street, City, ST (United States only)" />
+        </label>
+        <label style={{ display: 'flex', flexDirection: 'column' }}>
+          <span>Date (optional)</span>
+          <input type="date" value={date} onChange={e => setDate(e.target.value)} />
+        </label>
+        <label style={{ display: 'flex', flexDirection: 'column' }}>
+          <span>Vehicle MPG (default 28)</span>
+          <input type="number" min={1} step={1} value={mpg} onChange={e => setMpg(Number(e.target.value))} />
+        </label>
+        <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '0.75rem' }}>
+          <button type="submit" disabled={loading}>
+            {loading ? 'Calculating…' : 'Calculate'}
+          </button>
+          <button type="button" onClick={() => { setResults(null); setError(null); setOrigin(''); setDestination(''); setDate(''); }}>
+            Reset
+          </button>
+        </div>
+      </form>
+
+      {error && (
+        <div style={{ marginTop: '1rem', color: '#b00020' }}>Error: {error}</div>
+      )}
+
+      {results && (
+        <section style={{ marginTop: '1.5rem', display: 'grid', gap: '1rem' }}>
+          {results.map((r, idx) => (
+            <ResultCard key={idx} item={r} />
+          ))}
+        </section>
+      )}
+
+      <footer style={{ marginTop: '2rem', fontSize: 12, color: '#777' }}>
+        <p>United States only. Sources: OpenRouteService (routing, walking), U.S. EIA (gasoline price). Tolls are not yet included.</p>
+      </footer>
+    </main>
+  );
+}
+
+function ResultCard({ item }: { item: ResultItem }) {
+  if ((item as any).error) {
+    const e = item as ApiError;
+    return (
+      <div style={cardStyle}>
+        <h3 style={{ marginTop: 0 }}>Error</h3>
+        <pre style={{ whiteSpace: 'pre-wrap' }}>{e.error}</pre>
+      </div>
+    );
+  }
+
+  if (item.mode === 'drive') {
+    const r = item as DriveResult;
+    return (
+      <div style={cardStyle}>
+        <h3 style={{ margin: 0 }}>Drive</h3>
+        <p style={{ margin: '0.25rem 0' }}>Time: {r.duration}</p>
+        <p style={{ margin: '0.25rem 0' }}>Distance: {r.distanceMiles} miles</p>
+        <p style={{ margin: '0.25rem 0' }}><strong>Total: ${r.totalUSD}</strong></p>
+        <details>
+          <summary>Cost breakdown</summary>
+          <ul>
+            <li>Fuel: ${r.breakdown.fuelUSD} (Gas: ${r.gasUSD}/gal, MPG: {r.assumptions.mpg})</li>
+            <li>Tolls: ${r.breakdown.tollsUSD} (not yet included)</li>
+          </ul>
+          <p style={{ fontSize: 12, color: '#666' }}>Data: {r.dataSource.routing}; {r.dataSource.fuel}.</p>
+        </details>
+      </div>
+    );
+  }
+
+  if (item.mode === 'walk') {
+    const r = item as WalkResult;
+    return (
+      <div style={cardStyle}>
+        <h3 style={{ margin: 0 }}>Walk</h3>
+        <p style={{ margin: '0.25rem 0' }}>Time: {r.duration}</p>
+        <p style={{ margin: '0.25rem 0' }}>Distance: {r.distanceMiles} miles</p>
+        <p style={{ margin: '0.25rem 0' }}><strong>Total: $0</strong></p>
+      </div>
+    );
+  }
+
+  return (
+    <div style={cardStyle}>
+      <h3 style={{ margin: 0 }}>{item.mode === 'flight' ? 'Flight' : 'Bus'}</h3>
+      <p>{(item as any).message ?? 'Not available'}</p>
+    </div>
+  );
+}
+
+const cardStyle: React.CSSProperties = {
+  border: '1px solid #e5e7eb',
+  borderRadius: 12,
+  padding: '1rem',
+  boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+};
